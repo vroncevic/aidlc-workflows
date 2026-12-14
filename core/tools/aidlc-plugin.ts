@@ -134,7 +134,7 @@ export type InvalidInstalledPlugin = {
 
 export type PluginInventory = {
   capability: InventoryCapability;
-  harness: "claude" | "codex" | "kiro" | "cursor" | "copilot" | "opencode";
+  harness: "antigravity" | "claude" | "codex" | "kiro" | "cursor" | "copilot" | "opencode";
   source?: string;
   installed: InstalledPlugin[];
   invalid: InvalidInstalledPlugin[];
@@ -275,6 +275,7 @@ export function pluginSourceHash(root: string): string {
 }
 
 function hostManifestDirectory(harness: PluginInventory["harness"]): string {
+  if (harness === "antigravity") return ".agents-plugin";
   if (harness === "claude") return ".claude-plugin";
   if (harness === "codex") return ".codex-plugin";
   if (harness === "kiro") return ".kiro-plugin";
@@ -451,6 +452,7 @@ function harnessKind(harnessDir = runtimeHarnessDir(), projectDir = resolveProje
   // and Copilot share .aidlc.
   const declared = runtimeHarnessName(projectDir, harnessDir);
   if (
+    declared === "antigravity" ||
     declared === "claude" ||
     declared === "codex" ||
     declared === "kiro" ||

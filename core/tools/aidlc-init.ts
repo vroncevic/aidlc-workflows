@@ -887,6 +887,7 @@ function configPositionals(argv: readonly string[]): Array<{ value: string; inde
 
 function modelHarness(value: string): ModelHarness {
   if (
+    value === "antigravity" ||
     value === "claude" ||
     value === "codex" ||
     value === "copilot" ||
@@ -8984,6 +8985,9 @@ function firstRunNextCommands(distribution: string): [string, string] {
   if (distribution === "copilot") {
     return ["copilot                        open Copilot CLI in this repo", '/aidlc "what you want built"  describe your first intent'];
   }
+  if (distribution === "antigravity") {
+    return ["antigravity                    open this folder in Antigravity IDE or Antigravity 2.0", '/aidlc "what you want built"  describe your first intent'];
+  }
   return ["claude                         open Claude Code in this repo", '/aidlc "what you want built"  describe your first intent'];
 }
 
@@ -11828,7 +11832,7 @@ function prepareModelsSection(
     // On Cursor and GitHub Copilot the session sets every agent's model and
     // effort, so a clean check names the session, as doctor does, not the
     // recorded policy.
-    const sessionSet = harness === "cursor" || harness === "copilot";
+    const sessionSet = harness === "cursor" || harness === "copilot" || harness === "antigravity";
     // On Kiro's row the agent files' models are checked against Kiro CLI's
     // list whether or not they match the record.
     const agentModels = harness === "kiro-ide" ? kiroAgentModelReport(kiroIdeAgentFileModels(selected.root)) : null;

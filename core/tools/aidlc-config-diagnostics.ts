@@ -121,13 +121,14 @@ export type RuntimeRecord = {
 // answers use `current`, `amazon-bedrock`, or `other`.
 export type ProviderKind = "current" | "amazon-bedrock" | "builtin" | "other";
 
-// Kiro CLI and Kiro IDE provide their own model access. AI-DLC has no provider
+// Kiro CLI, Kiro IDE, and Antigravity provide their own model access. AI-DLC has no provider
 // decision to ask, write, or check for them, even when a legacy answer exists.
-export type BedrockOrientedHarness = Exclude<ModelHarness, "kiro" | "kiro-ide">;
+export type BedrockOrientedHarness = Exclude<ModelHarness, "kiro" | "kiro-ide" | "antigravity">;
 
 const HARNESS_OWNED_MODEL_ACCESS: ReadonlySet<ModelHarness> = new Set<ModelHarness>([
   "kiro",
   "kiro-ide",
+  "antigravity",
 ]);
 
 export function harnessOwnsModelAccess(
@@ -595,6 +596,7 @@ export function readConfigDiagnosticRecords(harnessRoot: string): ConfigDiagnost
   }
   const distribution = value.distribution;
   if (
+    distribution !== "antigravity" &&
     distribution !== "claude" &&
     distribution !== "codex" &&
     distribution !== "copilot" &&
@@ -970,6 +972,11 @@ const HARNESS_CLI: Record<
     required: true,
     minimumVersion: "1.18.29",
     install: "Install or upgrade opencode to 1.18.29 or later; OpenCode 2 works too.",
+  },
+  antigravity: {
+    command: "agy",
+    required: false,
+    install: "Antigravity CLI (`agy`) is optional; Antigravity IDE and Antigravity 2.0 installs may omit it.",
   },
 };
 
@@ -2982,11 +2989,18 @@ export function workspaceSiblingIssues(
       reason: "the Codex skills sibling",
     });
   }
-  if (harness === "opencode" || harness === "copilot") {
+  if (harness === "opencode" || harness === "copilot" || harness === "antigravity") {
     required.push({
       id: `${harness}-engine-sibling-missing`,
       path: join(projectDir, ".aidlc"),
       reason: "the shared engine sibling",
+    });
+  }
+  if (harness === "antigravity") {
+    required.push({
+      id: "antigravity-agents-sibling-missing",
+      path: join(projectDir, ".agents"),
+      reason: "the Antigravity customizations sibling",
     });
   }
   return required.filter((item) => !existsSync(item.path)).map((item) => ({
@@ -3059,6 +3073,9 @@ export function trustFilesForHarness(
   }
   if (harness === "copilot") {
     files.push(join(projectDir, ".github", "hooks", "aidlc.json"), copilotConfigPath());
+  }
+  if (harness === "antigravity") {
+    files.push(join(projectDir, ".agents", "hooks.json"));
   }
   if (harness === "opencode") files.push(join(projectDir, rootIntegrationTarget(projectDir, "opencode.json")));
   return [...new Set(files)];

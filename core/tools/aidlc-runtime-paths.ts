@@ -1227,6 +1227,7 @@ export interface DirectiveLimit {
 // project-editable, so its own productName never reaches the model: the id
 // only selects one of these fixed names.
 const HOST_LABELS: Readonly<Record<string, string>> = {
+  antigravity: "Antigravity",
   claude: "Claude Code",
   codex: "Codex CLI",
   copilot: "GitHub Copilot",

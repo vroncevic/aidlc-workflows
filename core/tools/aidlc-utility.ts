@@ -4303,6 +4303,7 @@ function hostRegistrationFiles(projectDir: string, harnessDir: string, harnessNa
   const files = [join(harnessRoot, "settings.json"), join(harnessRoot, "hooks.json")];
   if (harnessDir === ".cursor") files.push(join(harnessRoot, "cli.json"));
   if (harnessName === "copilot") files.push(join(projectDir, ".github", "hooks", "aidlc.json"));
+  if (harnessName === "antigravity") files.push(join(projectDir, ".agents", "hooks.json"));
   const agentsDir = join(harnessRoot, "agents");
   if (existsSync(agentsDir)) {
     files.push(...readdirSync(agentsDir).filter((name) => name.endsWith(".json")).map((name) => join(agentsDir, name)));
@@ -4653,6 +4654,9 @@ export async function collectDoctorReport(
         // Copilot has no project command allowlist. Its folder-trust contract
         // is checked separately below; this row verifies native hook wiring.
         nativePermission = nativeHooks;
+      } else if (currentHarnessName === "antigravity") {
+        // Antigravity workspace hooks run from .agents/hooks.json without a separate command allowlist file.
+        nativePermission = nativeHooks;
       } else if (currentHarnessName === "opencode") {
         const configPath = ["opencode.json", "opencode.jsonc"]
           .map((name) => join(projectDir, name))
@@ -4865,6 +4869,7 @@ export async function collectDoctorReport(
   const harness = harnessDir();
   const harnessName = runtimeHarnessName(projectDir, harness);
   const isCopilot = harnessName === "copilot";
+  const isAntigravity = harnessName === "antigravity";
   if (harness === ".claude") {
     // Claude Code: the EXPECTED roster is the set of aidlc-*.ts hooks that
     // settings.json actually wires (its `hooks` event blocks + the `statusLine`
@@ -5176,17 +5181,27 @@ export async function collectDoctorReport(
       });
     }
     if (harness === ".aidlc") {
-      // Two harnesses ship the .aidlc runtime dir; the adapter file names the
-      // flavor. Copilot: a hooks/ shim inside the engine dir (wired by
-      // .github/hooks/aidlc.json). opencode: a plugin in the .opencode shell.
-      const copilotAdapter = join(projectDir, harness, "hooks", "aidlc-copilot-adapter.ts");
+      // Three harnesses share the .aidlc runtime dir; the adapter file names the
+      // flavor: Copilot (.github/hooks/aidlc.json), Antigravity (.agents/hooks.json),
+      // or opencode (.opencode/plugin/aidlc-opencode-adapter.ts).
       if (isCopilot) {
+        const copilotAdapter = join(projectDir, harness, "hooks", "aidlc-copilot-adapter.ts");
         results.push({
           pass: existsSync(copilotAdapter),
           label: "hooks/aidlc-copilot-adapter.ts present (hook shim)",
           fix: projectedFileRepair(
             "copilot",
             ".aidlc/hooks/aidlc-copilot-adapter.ts",
+          ),
+        });
+      } else if (isAntigravity) {
+        const antigravityAdapter = join(projectDir, harness, "hooks", "aidlc-antigravity-adapter.ts");
+        results.push({
+          pass: existsSync(antigravityAdapter),
+          label: "hooks/aidlc-antigravity-adapter.ts present (hook shim)",
+          fix: projectedFileRepair(
+            "antigravity",
+            ".aidlc/hooks/aidlc-antigravity-adapter.ts",
           ),
         });
       } else {
@@ -5269,6 +5284,20 @@ export async function collectDoctorReport(
         ? "hook trust: merge the shipped native trust-seed.toml entries into $CODEX_HOME/config.toml or run one TUI trust pass"
         : "hook trust: pre-seed [hooks.state] with `bun scripts/package.ts codex trust --project <dir>` or run one TUI trust pass",
     });
+  } else if (harness === ".aidlc" && isAntigravity) {
+    // Antigravity: hook wiring lives in .agents/hooks.json; skills and rules ride .agents/{skills,rules}.
+    for (const [file, what] of [
+      [".agents/hooks.json", "hook wiring"],
+      [".agents/skills/aidlc/SKILL.md", "/aidlc entry point"],
+      [".agents/rules/aidlc.md", "workspace rule"],
+      ["AGENTS.md", "onboarding + method imports"],
+    ] as const) {
+      results.push({
+        pass: existsSync(join(projectDir, file)),
+        label: `${file} present (${what})`,
+        fix: projectedFileRepair("antigravity", file),
+      });
+    }
   } else if (harness === ".aidlc" && isCopilot) {
     // Copilot (CLI + VS Code, one install): the wiring config is
     // .github/hooks/aidlc.json; skills and personas ride .github/{skills,agents}.
