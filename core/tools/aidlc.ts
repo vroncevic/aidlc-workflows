@@ -4300,12 +4300,15 @@ async function standAsideInMachineRoot(argv: readonly string[]): Promise<number>
   if (
     action?.type === "adapter" &&
     ((action.harness === "copilot" && action.target === "guard-tool-call") ||
-      (action.harness === "cursor" && action.target === "guards"))
+      (action.harness === "cursor" && action.target === "guards") ||
+      (action.harness === "antigravity" &&
+        (action.target === "pre-tool-use" || action.target === "stop")))
   ) {
     // Take the payload the host is still writing, so the answer does not meet
     // a closed pipe.
     await readStdin();
     if (action.harness === "cursor") text(1, `${JSON.stringify({ permission: "allow" })}\n`);
+    if (action.harness === "antigravity") text(1, `${JSON.stringify({ decision: "allow" })}\n`);
   }
   return 0;
 }

@@ -1776,6 +1776,67 @@ function copilotAdapterGate(artifact: string): GateResult {
   }
 }
 
+function antigravityAdapterGate(artifact: string): GateResult {
+  const project = mkdtempSync(join(tmpdir(), "aidlc-binary-antigravity-"));
+  try {
+    cpSync(join(REPO_ROOT, "dist-release", "antigravity", ".aidlc"), join(project, ".aidlc"), {
+      recursive: true,
+    });
+    cpSync(join(REPO_ROOT, "dist-release", "antigravity", ".agents"), join(project, ".agents"), {
+      recursive: true,
+    });
+    cpSync(join(REPO_ROOT, "dist-release", "antigravity", "aidlc"), join(project, "aidlc"), {
+      recursive: true,
+    });
+    seedUnapprovedPlanProject(project);
+    const input = JSON.stringify({
+      hookEventName: "PreToolUse",
+      conversationId: `binary-gate-${Date.now()}`,
+      cwd: project,
+      workspacePaths: [project],
+      toolCall: {
+        id: "call-1",
+        name: "invoke_subagent",
+        args: {
+          TypeName: "aidlc-developer-agent",
+          Role: "Developer",
+          Prompt: "AIDLC-UNIT: todo-core\nImplement todo-core",
+        },
+      },
+    });
+    const result = run(artifact, ["engine", "adapter", "antigravity", "pre-tool-use"], {
+      cwd: project,
+      env: { ...process.env, PATH: "" },
+      input,
+      timeoutMs: DEFAULT_SUBPROCESS_TIMEOUT_MS,
+    });
+    const output = `${result.stdout}\n${result.stderr}`;
+    let decision = "";
+    let reason = "";
+    try {
+      const parsed = JSON.parse(result.stdout.trim()) as { decision?: unknown; reason?: unknown };
+      if (typeof parsed.decision === "string") decision = parsed.decision;
+      if (typeof parsed.reason === "string") reason = parsed.reason;
+    } catch {
+      // Handled by the gate assertion below.
+    }
+    return commandGate(
+      "adapter-antigravity-plan-approval",
+      result,
+      result.status === 0 &&
+        decision === "deny" &&
+        reason.includes("Code generation cannot start") &&
+        !/not available|Cannot find module|\/\$bunfs\/|unknown command/.test(output),
+      {
+        expected: "Antigravity adapter denies unapproved developer dispatch through the compiled dispatcher",
+        actual: decision ? `${decision}: ${reason}` : output.trim(),
+      },
+    );
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+}
+
 // A Copilot project configured by 2.8.0 keeps both artefacts that release wrote
 // and `aidlc update` cannot touch: the wiring spelling `engine hook
 // copilot-adapter <target>` and the 2.8.0 adapter. The compiled dispatcher maps
@@ -2526,12 +2587,18 @@ function buildTarget(target: TargetConfig): TargetResult {
       "scope-table-check",
       ["engine", "gen", "scope-table", "--check"],
     ));
+    result.gates.push(harnessRuntimeGate(actual.artifact, "antigravity", ".aidlc"));
     result.gates.push(harnessRuntimeGate(actual.artifact, "codex", ".codex"));
     result.gates.push(harnessRuntimeGate(actual.artifact, "cursor", ".cursor"));
     result.gates.push(harnessRuntimeGate(actual.artifact, "kiro", ".kiro"));
     result.gates.push(harnessRuntimeGate(actual.artifact, "kiro-ide", ".kiro"));
     result.gates.push(harnessRuntimeGate(actual.artifact, "copilot", ".aidlc"));
     result.gates.push(harnessRuntimeGate(actual.artifact, "opencode", ".aidlc"));
+    result.gates.push(harnessProbeGate(
+      actual.artifact,
+      "antigravity",
+      ".agents/hooks.json present (hook wiring)",
+    ));
     result.gates.push(harnessProbeGate(
       actual.artifact,
       "kiro",
@@ -2593,6 +2660,7 @@ function buildTarget(target: TargetConfig): TargetResult {
     result.gates.push(planApprovalAdapterGate(actual.artifact, "codex"));
     result.gates.push(planApprovalAdapterGate(actual.artifact, "kiro"));
     result.gates.push(cursorAdapterGate(actual.artifact));
+    result.gates.push(antigravityAdapterGate(actual.artifact));
     result.gates.push(copilotAdapterGate(actual.artifact));
     result.gates.push(copilotLegacyProjectGate(actual.artifact));
     result.gates.push(projectCopyIgnoredGate(

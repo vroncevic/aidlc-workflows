@@ -61,17 +61,32 @@ interface CoreHookResult {
 }
 
 function resolveProjectDir(payload: AntigravityHookInput): string {
+  const compiled = Boolean(process.env.AIDLC_COMPILED_EXECUTABLE);
+  const firstWorkspace = Array.isArray(payload.workspacePaths) ? payload.workspacePaths[0] : undefined;
   const candidates = [
     process.env.AIDLC_PROJECT_DIR,
     payload.cwd,
-    Array.isArray(payload.workspacePaths) ? payload.workspacePaths[0] : undefined,
-    resolve(HOOKS_DIR, "..", ".."),
+    firstWorkspace,
+    process.cwd(),
+    ...(compiled ? [] : [resolve(HOOKS_DIR, "..", "..")]),
   ];
   for (const candidate of candidates) {
     if (typeof candidate === "string" && candidate.length > 0) {
       const abs = isAbsolute(candidate) ? candidate : resolve(process.cwd(), candidate);
-      if (existsSync(join(abs, ".aidlc", "tools", "aidlc.ts")) || existsSync(join(abs, ".agents", "hooks.json"))) {
+      if (
+        existsSync(join(abs, ".aidlc", "tools", "data", "harness.json")) ||
+        existsSync(join(abs, ".aidlc", "tools", "aidlc.ts")) ||
+        existsSync(join(abs, ".agents", "hooks.json")) ||
+        existsSync(join(abs, "aidlc", "active-space"))
+      ) {
         return abs;
+      }
+    }
+  }
+  if (compiled) {
+    for (const fallback of [process.env.AIDLC_PROJECT_DIR, payload.cwd, firstWorkspace, process.cwd()]) {
+      if (typeof fallback === "string" && fallback.length > 0) {
+        return isAbsolute(fallback) ? fallback : resolve(process.cwd(), fallback);
       }
     }
   }

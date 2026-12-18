@@ -1673,7 +1673,7 @@ export function resolveSkillsPath(
   }));
   const shared = distribution === "copilot"
     ? join(distributionRoot, ".github", "skills", ...segments)
-    : distribution === "codex" && !existsSync(harnessSkills)
+    : (distribution === "codex" || distribution === "antigravity") && !existsSync(harnessSkills)
     ? join(distributionRoot, ".agents", "skills", ...segments)
     : null;
   if (shared === null) return harnessSkills;
